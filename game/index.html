@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Last Projectionist — an escape room</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0607;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#f1e3c2}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:480px;transform:translate(-50%,-50%)}
+#app{position:relative;width:1280px;height:480px;display:flex;background:#140c0d;box-shadow:0 0 60px #000}
+#room{position:relative;width:860px;height:480px;overflow:hidden;background:#000}
+#scene{display:block;width:860px;height:480px}
+#panel{position:relative;width:420px;height:480px;padding:10px 16px 12px;display:flex;flex-direction:column;gap:7px;
+  background:radial-gradient(ellipse at 50% 0%,#3a1d22 0%,#1c0f12 55%,#120a0c 100%);border-left:3px solid #7a5524;box-shadow:inset 8px 0 18px rgba(0,0,0,.6)}
+/* marquee title */
+.marquee{position:relative;padding:6px 10px 5px;text-align:center;border-radius:6px;background:#2a0f14;
+  border:2px solid #b98a3a;box-shadow:0 0 14px rgba(255,190,90,.25),inset 0 0 12px rgba(0,0,0,.7)}
+.marquee:before,.marquee:after{content:"";position:absolute;left:6px;right:6px;height:5px;
+  background:radial-gradient(circle,#ffe7a0 0 1.6px,rgba(255,200,90,.35) 2.2px,transparent 3px) 0 0/12px 5px repeat-x;animation:chase 1.2s steps(2) infinite}
+.marquee:before{top:-4px}.marquee:after{bottom:-4px;animation-delay:.6s}
+@keyframes chase{50%{background-position:6px 0}}
+h1{margin:0;font-size:26px;letter-spacing:3px;color:#ffd27a;font-weight:bold;text-shadow:0 0 8px rgba(255,170,60,.7),0 2px 0 #5a2a10}
+.sub{font-size:11.5px;color:#d9b98a;letter-spacing:1px;font-style:italic;margin-top:1px}
+.obj{font-size:12.5px;line-height:1.32;color:#efdfbd;background:rgba(0,0,0,.28);border-left:3px solid #d4a24a;padding:5px 8px;border-radius:3px}
+.obj b{color:#ffd27a;letter-spacing:1px}
+#locks{display:flex;gap:6px}
+.lock{flex:1;font-size:11px;padding:4px 6px;border-radius:12px;border:1px solid #6b4a2a;background:#1d1012;color:#bfa37a;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.lock i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #8a6a40;font-style:normal;font-size:10px;line-height:10px;text-align:center;color:#120a0c}
+.lock.done{border-color:#c9a24a;color:#ffe2a0;background:#2c1a10;box-shadow:0 0 8px rgba(255,200,90,.25)}
+.lock.done i{background:#ffd27a;border-color:#ffd27a}
+.lock.done i:after{content:"\2713";font-weight:bold}
+#stats{display:flex;align-items:center;gap:8px;font-size:12px;color:#d6bb8f}
+#stats .v{font-family:'Courier New',monospace;font-size:15px;color:#ffe3a3;font-weight:bold}
+#stats .sp{flex:1}
+button{font-family:inherit;cursor:pointer}
+.btn{background:linear-gradient(#5a3418,#3a1f0e);color:#ffe3a3;border:1px solid #b98a3a;border-radius:4px;padding:4px 8px;font-size:12px}
+.btn:hover,.btn:focus-visible{background:linear-gradient(#7a4a20,#4a2810);outline:2px solid #ffd27a;outline-offset:1px}
+.btn kbd{font-family:'Courier New',monospace;font-size:10px;color:#d9b98a}
+#msg{flex:1;min-height:0;font-size:13.5px;line-height:1.4;color:#f6ead0;background:linear-gradient(#0f0809,#1a0e10);border:1px solid #4a3020;border-radius:4px;padding:8px 10px;overflow:hidden;box-shadow:inset 0 0 10px #000}
+#msg .tag{display:block;font-size:10.5px;letter-spacing:2px;color:#c9a24a;margin-bottom:2px;text-transform:uppercase}
+#msg.flash{animation:flash .5s}
+@keyframes flash{0%{background:#3a2412}100%{background:#140b0c}}
+.invh{font-size:10.5px;letter-spacing:2px;color:#c9a24a;display:flex;justify-content:space-between}
+#inv{display:flex;gap:6px}
+.slot{position:relative;flex:1;height:72px;border-radius:5px;border:1px solid #7a5524;background:linear-gradient(#2a1814,#160c0c);color:#f1dfb5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:2px}
+.slot svg{width:38px;height:38px;filter:drop-shadow(0 2px 2px #000)}
+.slot.new{animation:pop .7s}
+@keyframes pop{0%{transform:scale(.6);box-shadow:0 0 0 #ffd27a}60%{transform:scale(1.08);box-shadow:0 0 16px #ffd27a}100%{transform:scale(1)}}
+.slot.used{opacity:.55}
+.slot.used em{position:absolute;top:3px;right:4px;font-size:8.5px;letter-spacing:1px;color:#d9b98a;font-style:normal}
+.slot:focus-visible,.slot:hover{outline:2px solid #ffd27a}
+.slot.empty{border-style:dashed;border-color:#4a3424;background:repeating-linear-gradient(90deg,transparent 0 10px,rgba(255,220,150,.03) 10px 12px);color:#6a5038;cursor:default}
+/* svg states */
+.hs{fill:transparent;stroke:transparent;cursor:pointer;outline:none}
+.hs:hover,.hs:focus{stroke:rgba(255,215,130,.75);stroke-width:2;stroke-dasharray:6 4;fill:rgba(255,220,150,.05)}
+#scene .w-key,#scene .w-locker,#scene .w-proj,#scene .w-keypad,#scene .w-fuse,#scene .w-door,#scene .w-stub{display:none}
+#scene.s-key .w-key,#scene.s-locker .w-locker,#scene.s-proj .w-proj,#scene.s-keypad .w-keypad,#scene.s-fuse .w-fuse,#scene.s-door .w-door,#scene.s-stub .w-stub{display:inline}
+#scene.s-key .n-key,#scene.s-locker .n-locker,#scene.s-proj .n-proj,#scene.s-keypad .n-keypad,#scene.s-fuse .n-fuse,#scene.s-door .n-door,#scene.s-stub .n-stub{display:none}
+.spin{transform-box:fill-box;transform-origin:center}
+.s-proj .spin{animation:spin 2.2s linear infinite}
+.s-proj .spin.slow{animation-duration:3.4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flick{animation:flick 7s infinite}
+@keyframes flick{0%,46%,100%{opacity:.85}47%{opacity:.35}48%{opacity:.8}49%{opacity:.5}50%,71%{opacity:.85}72%{opacity:.45}73%{opacity:.85}}
+.beamf{animation:beamf .09s steps(2) infinite alternate}
+@keyframes beamf{to{opacity:.86}}
+.mote{animation:drift var(--d) ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(var(--dx),var(--dy))}}
+#dark{opacity:.34;transition:opacity 1.2s}
+.s-proj #dark{opacity:.2}.s-door #dark{opacity:.1}
+.lev{transition:transform .18s}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.exitglow{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.6}}
+/* keypad */
+#kp{position:absolute;left:350px;top:42px;width:236px;padding:12px;border-radius:10px;background:linear-gradient(#6e747c,#3d4248);border:2px solid #9aa1a8;
+  box-shadow:0 16px 40px rgba(0,0,0,.8),inset 0 1px 0 #c5ccd3;display:none;z-index:5}
+#kp.open{display:block}
+#kp .kt{font-size:11px;letter-spacing:3px;text-align:center;color:#1b1d20;font-weight:bold;margin-bottom:6px}
+#kpDisp{font-family:'Courier New',monospace;font-size:30px;letter-spacing:12px;text-align:center;background:#081208;color:#58ff7a;border-radius:4px;padding:4px 0 2px 12px;
+  text-shadow:0 0 8px #2aff58;border:2px inset #222;margin-bottom:8px;height:44px}
+#kpDisp.err{color:#ff5a4a;text-shadow:0 0 8px #ff2a1a}
+.kg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kg button{height:38px;font-size:18px;font-weight:bold;border-radius:6px;border:1px solid #1d2024;background:linear-gradient(#e7e2d4,#b9b2a0);color:#222;box-shadow:0 3px 0 #2a2d31}
+.kg button:active{transform:translateY(2px);box-shadow:0 1px 0 #2a2d31}
+.kg button:focus-visible{outline:3px solid #ffd27a}
+.kg .ok{background:linear-gradient(#8fdc8f,#4f9a4f)}.kg .clr{background:linear-gradient(#f0a090,#b45a4a);font-size:13px}
+#kpClose{margin-top:8px;width:100%;font-size:11px;padding:4px;border-radius:4px;border:1px solid #222;background:#2a2d31;color:#ddd}
+#kp .khint{font-size:10px;color:#1b1d20;text-align:center;margin-top:5px}
+/* win */
+#win{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:10;
+  background:radial-gradient(ellipse at 18% 60%,rgba(255,120,70,.12),rgba(8,4,6,.78) 45%,rgba(5,2,4,.9))}
+#win.open{display:flex;animation:fade 1s}
+@keyframes fade{from{opacity:0}}
+.wc{position:relative;width:560px;padding:20px 30px 18px;text-align:center;border-radius:10px;background:linear-gradient(#2a0f14,#170709);border:3px solid #c9a24a;
+  box-shadow:0 0 40px rgba(255,190,90,.35),inset 0 0 30px rgba(0,0,0,.8)}
+.wc:before,.wc:after{content:"";position:absolute;left:10px;right:10px;height:8px;background:radial-gradient(circle,#fff0b8 0 2.4px,rgba(255,200,90,.4) 3.2px,transparent 4px) 0 0/16px 8px repeat-x;animation:chase 1s steps(2) infinite}
+.wc:before{top:-6px}.wc:after{bottom:-6px;animation-delay:.5s}
+.wc .te{font-size:13px;letter-spacing:8px;color:#d9b98a}
+.wc h2{margin:4px 0 8px;font-size:34px;color:#ffd27a;letter-spacing:2px;text-shadow:0 0 12px rgba(255,170,60,.7)}
+.wc p{font-size:14.5px;line-height:1.5;color:#f1e3c2;font-style:italic;margin:0 0 12px}
+.ws{display:flex;justify-content:center;gap:26px;margin-bottom:14px}
+.ws div{font-size:11px;letter-spacing:2px;color:#c9a24a}
+.ws b{display:block;font-family:'Courier New',monospace;font-size:24px;color:#fff1c4;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div id="stage"><div id="app">
+<div id="room">
+<svg id="scene" viewBox="0 0 860 480" xmlns="http://www.w3.org/2000/svg" font-family="Georgia,serif" role="img" aria-label="The projection booth">
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d201b"/><stop offset=".6" stop-color="#2c1713"/><stop offset="1" stop-color="#1e0f0c"/></linearGradient>
+  <pattern id="planks" width="44" height="400" patternUnits="userSpaceOnUse"><rect width="44" height="400" fill="none"/><rect x="0" width="2" height="400" fill="#000" opacity=".25"/><rect x="2" width="1" height="400" fill="#7a4a30" opacity=".18"/><path d="M14 0 Q18 120 12 240 T16 400" stroke="#000" stroke-width=".6" fill="none" opacity=".18"/><path d="M30 0 Q27 90 32 200 T28 400" stroke="#000" stroke-width=".5" fill="none" opacity=".14"/></pattern>
+  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1c15"/><stop offset="1" stop-color="#0b0706"/></linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3e4248"/><stop offset=".45" stop-color="#8b9199"/><stop offset=".6" stop-color="#6a7077"/><stop offset="1" stop-color="#2e3135"/></linearGradient>
+  <linearGradient id="metalR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9c0c7"/><stop offset=".5" stop-color="#6d737a"/><stop offset="1" stop-color="#3a3e43"/></linearGradient>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b7178"/><stop offset="1" stop-color="#3a3e44"/></linearGradient>
+  <linearGradient id="steelD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3c4146"/><stop offset=".5" stop-color="#5a6067"/><stop offset="1" stop-color="#33373c"/></linearGradient>
+  <linearGradient id="paint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d7266"/><stop offset=".5" stop-color="#3f5047"/><stop offset="1" stop-color="#26302b"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#c4912c"/><stop offset="1" stop-color="#6e4a12"/></linearGradient>
+  <linearGradient id="tweed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c4c36"/><stop offset="1" stop-color="#2f2017"/></linearGradient>
+  <linearGradient id="hall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0f1c"/><stop offset="1" stop-color="#1b0d14"/></linearGradient>
+  <radialGradient id="screenLit" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#fff6dc"/><stop offset=".7" stop-color="#f1dcb0"/><stop offset="1" stop-color="#c9a878"/></radialGradient>
+  <linearGradient id="beamG" gradientUnits="userSpaceOnUse" x1="592" y1="256" x2="702" y2="205"><stop offset="0" stop-color="#fff4d2" stop-opacity=".85"/><stop offset=".55" stop-color="#ffe6b0" stop-opacity=".32"/><stop offset="1" stop-color="#ffe6b0" stop-opacity=".04"/></linearGradient>
+  <radialGradient id="warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd890" stop-opacity=".5"/><stop offset="1" stop-color="#ffd890" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bulbCone" cx=".5" cy=".12" r=".9"><stop offset="0" stop-color="#ffdf9a" stop-opacity=".34"/><stop offset=".5" stop-color="#ffcf80" stop-opacity=".1"/><stop offset="1" stop-color="#ffcf80" stop-opacity="0"/></radialGradient>
+  <radialGradient id="redGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff3a2a" stop-opacity=".55"/><stop offset="1" stop-color="#ff3a2a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="corridor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3550"/><stop offset=".6" stop-color="#e0b878"/><stop offset="1" stop-color="#ffdca0"/></linearGradient>
+  <radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+  <filter id="sh" x="-20%" y="-20%" width="150%" height="150%"><feDropShadow dx="5" dy="7" stdDeviation="5" flood-color="#000" flood-opacity=".6"/></filter>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="4"/></filter>
+  <clipPath id="beamClip"><polygon points="590,248 590,264 702,242 702,164"/></clipPath>
+  <symbol id="reel" viewBox="-50 -50 100 100">
+    <path fill-rule="evenodd" fill="url(#metalR)" stroke="#23272b" stroke-width="1.5" d="M-48 0a48 48 0 1 0 96 0a48 48 0 1 0-96 0Z M17 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z M4 22.5a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z M-22 22.5a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z M-35 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z M-22 -22.5a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z M4 -22.5a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z"/>
+    <circle r="44" fill="none" stroke="#2a2e33" stroke-width="1"/>
+    <circle r="7" fill="#c9ced3" stroke="#44484d"/><circle r="2.5" fill="#25282c"/>
+  </symbol>
+</defs>
+
+<!-- ===== architecture ===== -->
+<rect x="0" y="0" width="860" height="480" fill="url(#wall)"/>
+<rect x="0" y="30" width="860" height="380" fill="url(#planks)"/>
+<rect x="0" y="0" width="860" height="30" fill="#120909"/>
+<rect x="0" y="28" width="860" height="5" fill="#4a2c1c"/>
+<g stroke="#000" opacity=".35"><line x1="140" y1="0" x2="140" y2="28"/><line x1="430" y1="0" x2="430" y2="28"/><line x1="720" y1="0" x2="720" y2="28"/></g>
+<rect x="0" y="328" width="860" height="82" fill="#1a0d0b" opacity=".55"/>
+<rect x="0" y="324" width="860" height="6" fill="#5a3522"/><rect x="0" y="329" width="860" height="2" fill="#000" opacity=".4"/>
+<rect x="0" y="410" width="860" height="70" fill="url(#floor)"/>
+<g stroke="#000" stroke-width="1" opacity=".35"><line x1="0" y1="428" x2="860" y2="428"/><line x1="0" y1="450" x2="860" y2="450"/><line x1="0" y1="474" x2="860" y2="474"/></g>
+<rect x="0" y="404" width="860" height="8" fill="#3a2216"/>
+
+<!-- bulb light cone -->
+<ellipse class="flick" cx="205" cy="250" rx="300" ry="260" fill="url(#bulbCone)"/>
+
+<!-- poster -->
+<g id="poster" filter="url(#sh)">
+  <rect x="518" y="38" width="82" height="114" fill="#c9a24a"/>
+  <rect x="522" y="42" width="74" height="106" fill="#1b1f44"/>
+  <rect x="522" y="95" width="74" height="53" fill="#3a1a3a"/>
+  <circle cx="576" cy="60" r="10" fill="#f6eac4"/><circle cx="580" cy="57" r="9" fill="#1b1f44"/>
+  <g fill="#0c0d1e"><rect x="524" y="74" width="10" height="24"/><rect x="535" y="66" width="12" height="32"/><rect x="548" y="78" width="9" height="20"/><rect x="558" y="70" width="14" height="28"/><rect x="573" y="80" width="10" height="18"/><rect x="584" y="72" width="11" height="26"/></g>
+  <g fill="#ffd27a"><rect x="538" y="72" width="2" height="3"/><rect x="562" y="76" width="2" height="3"/><rect x="566" y="84" width="2" height="3"/><rect x="587" y="78" width="2" height="3"/></g>
+  <text x="559" y="112" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffe8b0" letter-spacing=".5">MOONLIGHT</text>
+  <text x="559" y="123" text-anchor="middle" font-size="6.6" fill="#f1d8a8">ON CARDAMOM STREET</text>
+  <line x1="530" y1="129" x2="588" y2="129" stroke="#c9a24a" stroke-width=".6"/>
+  <text x="559" y="140" text-anchor="middle" font-size="6" fill="#d9b06a" letter-spacing="1">ORPHEUM · FINAL NIGHT</text>
+  <text x="572" y="49" font-size="5.5" fill="#9aa0b8" font-style="italic" transform="rotate(-8 572 49)">last show ever</text>
+</g>
+
+<!-- ===== door ===== -->
+<rect x="22" y="98" width="132" height="312" fill="#24170f" filter="url(#sh)"/>
+<g class="n-door">
+  <rect x="30" y="105" width="116" height="305" fill="url(#steelD)"/>
+  <rect x="30" y="105" width="116" height="305" fill="none" stroke="#1a1d20" stroke-width="2"/>
+  <rect x="40" y="118" width="96" height="120" fill="none" stroke="#2b2f33" stroke-width="2" opacity=".6"/>
+  <rect x="40" y="290" width="96" height="104" fill="none" stroke="#2b2f33" stroke-width="2" opacity=".6"/>
+  <rect x="50" y="150" width="76" height="30" rx="2" fill="#e8dcc0"/>
+  <text x="88" y="163" text-anchor="middle" font-size="10" font-weight="bold" fill="#5a1a14" letter-spacing="1">BOOTH 2</text>
+  <text x="88" y="174" text-anchor="middle" font-size="6.5" fill="#3a2a20" letter-spacing="1">NO ADMITTANCE</text>
+  <rect x="38" y="262" width="100" height="11" rx="5" fill="url(#metal)" stroke="#1a1d20"/>
+  <rect x="134" y="226" width="12" height="40" fill="#2a2d31" stroke="#16181b"/>
+  <circle cx="140" cy="236" r="2" fill="#8b9199"/><circle cx="140" cy="256" r="2" fill="#8b9199"/>
+  <g fill="#8b9199" opacity=".7"><circle cx="36" cy="112" r="1.5"/><circle cx="140" cy="112" r="1.5"/><circle cx="36" cy="402" r="1.5"/><circle cx="140" cy="402" r="1.5"/></g>
+</g>
+<g class="w-door">
+  <rect x="30" y="105" width="116" height="305" fill="url(#corridor)"/>
+  <g stroke="#6a4a2a" stroke-width="2" opacity=".6"><line x1="58" y1="330" x2="120" y2="330"/><line x1="52" y1="352" x2="126" y2="352"/><line x1="44" y1="378" x2="134" y2="378"/></g>
+  <rect x="66" y="150" width="44" height="14" rx="2" fill="#1a2030" opacity=".8"/>
+  <text x="88" y="160" text-anchor="middle" font-size="7" fill="#ffd27a" letter-spacing="1">STREET ▾</text>
+  <polygon points="30,105 50,116 50,400 30,410" fill="#2b2f33"/>
+  <polygon points="30,410 146,410 210,480 -30,480" fill="#ffdca0" opacity=".22"/>
+</g>
+<!-- exit sign -->
+<g id="exit">
+  <rect x="44" y="68" width="88" height="30" rx="3" fill="#1a1414" stroke="#4a4040" stroke-width="2"/>
+  <text class="n-door" x="88" y="91" text-anchor="middle" font-size="20" font-weight="bold" fill="#4a2424" letter-spacing="4">EXIT</text>
+  <ellipse class="w-door exitglow" cx="88" cy="84" rx="80" ry="40" fill="url(#redGlow)"/>
+  <text class="w-door" x="88" y="91" text-anchor="middle" font-size="20" font-weight="bold" fill="#ff4a36" letter-spacing="4" filter="url(#glow)">EXIT</text>
+</g>
+
+<!-- ===== door release panel ===== -->
+<g id="relpanel" filter="url(#sh)">
+  <rect x="158" y="178" width="74" height="142" rx="3" fill="url(#steel)" stroke="#202326"/>
+  <rect x="163" y="183" width="64" height="12" fill="#18191b"/>
+  <text x="195" y="192" text-anchor="middle" font-size="7" fill="#e8d9b0" letter-spacing="1">DOOR RELEASE</text>
+  <rect x="166" y="202" width="42" height="16" rx="2" fill="#1c1d20" stroke="#0d0e10"/>
+  <rect x="168" y="204" width="5" height="12" fill="#b07a3a"/><rect x="201" y="204" width="5" height="12" fill="#b07a3a"/>
+  <g class="w-fuse"><rect x="171" y="205" width="32" height="10" rx="4" fill="#bfe0ff" opacity=".75"/><rect x="170" y="205" width="6" height="10" fill="#d89a4a"/><rect x="198" y="205" width="6" height="10" fill="#d89a4a"/><line x1="176" y1="210" x2="198" y2="210" stroke="#7a5a3a"/></g>
+  <circle cx="219" cy="210" r="5" fill="#2a2a2a" stroke="#111"/>
+  <circle class="w-fuse n-door" cx="219" cy="210" r="4" fill="#ffb340" filter="url(#glow)"/>
+  <circle class="w-door" cx="219" cy="210" r="4" fill="#5aff7a" filter="url(#glow)"/>
+  <g fill="#0e0f11"><rect x="169" y="234" width="6" height="62" rx="3"/><rect x="192" y="234" width="6" height="62" rx="3"/><rect x="215" y="234" width="6" height="62" rx="3"/></g>
+  <g id="lev0" class="lev"><line x1="172" y1="265" x2="172" y2="240" stroke="#c4c9ce" stroke-width="4" stroke-linecap="round"/><circle cx="172" cy="238" r="6.5" fill="#ffb340" stroke="#4a2a00"/></g>
+  <g id="lev1" class="lev"><line x1="195" y1="265" x2="195" y2="240" stroke="#c4c9ce" stroke-width="4" stroke-linecap="round"/><circle cx="195" cy="238" r="6.5" fill="#e8402e" stroke="#4a0a00"/></g>
+  <g id="lev2" class="lev"><line x1="218" y1="265" x2="218" y2="240" stroke="#c4c9ce" stroke-width="4" stroke-linecap="round"/><circle cx="218" cy="238" r="6.5" fill="#4ac85a" stroke="#0a3a10"/></g>
+  <g fill="#1a1c1e"><circle cx="172" cy="265" r="3"/><circle cx="195" cy="265" r="3"/><circle cx="218" cy="265" r="3"/></g>
+  <g font-size="6.5" text-anchor="middle" fill="#f1e3c2" letter-spacing=".3"><text x="172" y="310">LAMP</text><text x="195" y="310">HOUSE</text><text x="218" y="310">DOOR</text></g>
+</g>
+
+<!-- ===== supply cabinet with keypad ===== -->
+<g id="cabinet" filter="url(#sh)">
+  <rect x="245" y="150" width="90" height="150" rx="3" fill="#2a2d31"/>
+  <g class="n-keypad">
+    <rect x="245" y="150" width="90" height="150" rx="3" fill="url(#steel)" stroke="#202326"/>
+    <rect x="258" y="157" width="64" height="12" fill="#e8dcc0"/>
+    <text x="290" y="166" text-anchor="middle" font-size="8" font-weight="bold" fill="#3a2a20" letter-spacing="2">SUPPLY</text>
+    <rect x="266" y="176" width="48" height="80" rx="4" fill="#1a1c1f" stroke="#0b0c0e"/>
+    <rect x="271" y="181" width="38" height="11" fill="#071007"/>
+    <text x="290" y="190" text-anchor="middle" font-size="8" fill="#2a7a3a" font-family="Courier New,monospace">- - - -</text>
+    <g fill="#cfc8b6"><rect x="272" y="198" width="10" height="9" rx="1"/><rect x="285" y="198" width="10" height="9" rx="1"/><rect x="298" y="198" width="10" height="9" rx="1"/><rect x="272" y="211" width="10" height="9" rx="1"/><rect x="285" y="211" width="10" height="9" rx="1"/><rect x="298" y="211" width="10" height="9" rx="1"/><rect x="272" y="224" width="10" height="9" rx="1"/><rect x="285" y="224" width="10" height="9" rx="1"/><rect x="298" y="224" width="10" height="9" rx="1"/><rect x="285" y="237" width="10" height="9" rx="1"/></g>
+    <rect x="272" y="237" width="10" height="9" rx="1" fill="#d07a6a"/><rect x="298" y="237" width="10" height="9" rx="1" fill="#7ac07a"/>
+    <circle cx="290" cy="251" r="2" fill="#ff3a2a" filter="url(#glow)"/>
+    <rect x="322" y="230" width="6" height="28" rx="2" fill="url(#metal)"/>
+    <g stroke="#2a2d31" opacity=".6"><line x1="252" y1="270" x2="328" y2="270"/><line x1="252" y1="276" x2="328" y2="276"/><line x1="252" y1="282" x2="328" y2="282"/></g>
+  </g>
+  <g class="w-keypad">
+    <rect x="249" y="154" width="82" height="142" fill="#120f0d"/>
+    <rect x="249" y="200" width="82" height="3" fill="#4a3a2a"/><rect x="249" y="250" width="82" height="3" fill="#4a3a2a"/>
+    <circle cx="266" cy="190" r="8" fill="#e8e0c8" opacity=".85"/><rect x="263" y="196" width="6" height="4" fill="#8a7a5a"/>
+    <circle cx="286" cy="190" r="8" fill="#e8e0c8" opacity=".85"/><rect x="283" y="196" width="6" height="4" fill="#8a7a5a"/>
+    <circle cx="312" cy="238" r="10" fill="#6a5a3a"/><circle cx="312" cy="238" r="4" fill="#120f0d"/>
+    <path d="M260 250 L264 228 L276 228 L280 250 Z" fill="#7a2a1a"/><rect x="268" y="220" width="3" height="9" fill="#9aa1a8"/>
+    <rect x="300" y="184" width="22" height="12" rx="2" fill="#1d1a16" stroke="#b07a3a" stroke-dasharray="2 2"/>
+    <text x="311" y="210" text-anchor="middle" font-size="5.5" fill="#b8a07a">FUSE</text>
+    <text x="290" y="284" text-anchor="middle" font-size="7" fill="#7a6a50" font-style="italic">spares — H.</text>
+    <polygon points="245,150 233,158 233,292 245,300" fill="#4a4f55" stroke="#202326"/>
+  </g>
+</g>
+
+<!-- Harold's note -->
+<g id="note" transform="rotate(-2.5 288 90)" filter="url(#sh)">
+  <rect x="241" y="42" width="94" height="98" fill="#efe2b8"/>
+  <path d="M241 140 L335 140 L335 128 Q300 138 241 134 Z" fill="#d8c898"/>
+  <g stroke="#b8c8d8" stroke-width=".6"><line x1="244" y1="62" x2="332" y2="62"/><line x1="244" y1="75" x2="332" y2="75"/><line x1="244" y1="88" x2="332" y2="88"/><line x1="244" y1="101" x2="332" y2="101"/><line x1="244" y1="114" x2="332" y2="114"/><line x1="244" y1="127" x2="332" y2="127"/></g>
+  <g font-size="8.6" fill="#2a2a5a" font-style="italic"><text x="246" y="59">Monday crew —</text><text x="246" y="72">cabinet code is the</text><text x="246" y="85">CAN numbers, in</text><text x="246" y="98"><tspan font-weight="bold" text-decoration="underline">running order</tspan>.</text><text x="246" y="111">Stop writing it</text><text x="246" y="124">on the wall!   — H.</text></g>
+  <circle cx="288" cy="46" r="3.5" fill="#c8302a"/>
+</g>
+
+<!-- ===== shelf of film cans ===== -->
+<g id="shelf">
+  <rect x="612" y="118" width="240" height="7" fill="#5a3522" filter="url(#sh)"/>
+  <path d="M630 125 l0 12 l10 -12Z M832 125 l0 12 l-10 -12Z" fill="#3a2216"/>
+  <g filter="url(#sh)">
+    <circle cx="640" cy="94" r="23" fill="url(#metalR)" stroke="#23272b"/><circle cx="640" cy="94" r="20" fill="none" stroke="#3a3e43"/>
+    <circle cx="640" cy="94" r="15" fill="#efe2c0"/><text x="640" y="88" text-anchor="middle" font-size="6.5" fill="#5a1a14" font-weight="bold">REEL III</text><text x="640" y="104" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a1a">8</text>
+    <circle cx="695" cy="94" r="23" fill="url(#metalR)" stroke="#23272b"/><circle cx="695" cy="94" r="20" fill="none" stroke="#3a3e43"/>
+    <circle cx="695" cy="94" r="15" fill="#cfe0ea"/><text x="695" y="88" text-anchor="middle" font-size="6.5" fill="#5a1a14" font-weight="bold">REEL I</text><text x="695" y="104" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a1a">7</text>
+    <circle cx="805" cy="94" r="23" fill="url(#metalR)" stroke="#23272b"/><circle cx="805" cy="94" r="20" fill="none" stroke="#3a3e43"/>
+    <circle cx="805" cy="94" r="15" fill="#f0d0cc"/><text x="805" y="88" text-anchor="middle" font-size="6.5" fill="#5a1a14" font-weight="bold">REEL II</text><text x="805" y="104" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a1a">3</text>
+  </g>
+  <circle cx="750" cy="94" r="23" fill="none" stroke="#e8e0c8" stroke-width="1.2" stroke-dasharray="3 3" opacity=".55"/>
+  <text x="750" y="99" text-anchor="middle" font-size="13" fill="#e8e0c8" opacity=".6" font-style="italic">IV ?</text>
+</g>
+
+<!-- ===== porthole / auditorium ===== -->
+<g id="port">
+  <rect x="608" y="146" width="174" height="120" rx="6" fill="#2a1a12" stroke="#7a5524" stroke-width="2" filter="url(#sh)"/>
+  <rect x="616" y="154" width="158" height="104" fill="url(#hall)"/>
+  <rect x="616" y="154" width="14" height="88" fill="#4a0f18"/><rect x="760" y="154" width="14" height="88" fill="#4a0f18"/>
+  <rect x="630" y="162" width="130" height="76" fill="#262a38" class="n-proj"/>
+  <g class="w-proj">
+    <rect x="630" y="162" width="130" height="76" fill="url(#screenLit)"/>
+    <rect x="630" y="162" width="130" height="76" fill="url(#warm)" opacity=".6"/>
+    <text x="695" y="181" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a1a10" letter-spacing="3">THE END</text>
+    <text x="695" y="193" text-anchor="middle" font-size="7.5" fill="#5a3a20" letter-spacing="1.5">CLOSING ORDER</text>
+    <circle cx="663" cy="207" r="7" fill="#d8301e"/><circle cx="695" cy="207" r="7" fill="#f0a020"/><circle cx="727" cy="207" r="7" fill="#2fa040"/>
+    <text x="679" y="210" text-anchor="middle" font-size="10" fill="#5a3a20">›</text><text x="711" y="210" text-anchor="middle" font-size="10" fill="#5a3a20">›</text>
+    <g font-size="8" text-anchor="middle" fill="#2a1a10" font-weight="bold"><text x="663" y="227">HOUSE</text><text x="695" y="227">LAMP</text><text x="727" y="227">DOOR</text></g>
+  </g>
+  <path d="M616 258 L616 246 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 q6-8 12 0 L774 258 Z" fill="#160709"/>
+  <polygon points="640,154 664,154 628,258 616,258 616,226" fill="#fff" opacity=".05"/>
+  <polygon points="700,154 712,154 676,258 664,258" fill="#fff" opacity=".04"/>
+</g>
+
+<!-- ===== film locker ===== -->
+<g id="locker" filter="url(#sh)">
+  <rect x="622" y="282" width="146" height="126" rx="3" fill="#121010"/>
+  <g class="n-locker">
+    <rect x="622" y="282" width="146" height="126" rx="3" fill="url(#steel)" stroke="#202326"/>
+    <g stroke="#26292d" stroke-width="2.5"><line x1="638" y1="294" x2="700" y2="294"/><line x1="638" y1="301" x2="700" y2="301"/><line x1="638" y1="308" x2="700" y2="308"/></g>
+    <text x="680" y="338" text-anchor="middle" font-size="12" font-weight="bold" fill="#e8dcc0" letter-spacing="2" opacity=".85">FILM STORE</text>
+    <rect x="630" y="386" width="130" height="13" fill="#9a2a1a"/>
+    <text x="695" y="395.5" text-anchor="middle" font-size="7" fill="#ffe8c0" letter-spacing="1.5">NITRATE · NO SMOKING</text>
+    <rect x="734" y="320" width="22" height="8" fill="#3a3e43"/>
+    <path d="M740 336 v-9 a6 6 0 0 1 12 0 v9" fill="none" stroke="#a9afb5" stroke-width="3"/>
+    <rect x="736" y="334" width="20" height="18" rx="3" fill="url(#brass)" stroke="#5a3a0a"/>
+    <circle cx="746" cy="341" r="2" fill="#3a2508"/><rect x="745" y="341" width="2" height="6" fill="#3a2508"/>
+  </g>
+  <g class="w-locker">
+    <rect x="628" y="288" width="134" height="116" fill="#0d0a09"/>
+    <ellipse cx="695" cy="300" rx="60" ry="14" fill="#ffd890" opacity=".08"/>
+    <rect x="628" y="334" width="134" height="4" fill="#4a3a2a"/><rect x="628" y="372" width="134" height="4" fill="#4a3a2a"/>
+    <circle cx="662" cy="314" r="19" fill="url(#metalR)" stroke="#23272b"/>
+    <circle cx="662" cy="314" r="13" fill="#f0e2a8"/>
+    <text x="662" y="310" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#5a1a14">REEL IV</text>
+    <text x="662" y="324" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a1a1a">5</text>
+    <ellipse cx="710" cy="330" rx="18" ry="4" fill="#7a8087"/>
+    <rect x="640" y="352" width="50" height="20" fill="#3a2a1e"/><rect x="694" y="356" width="44" height="16" fill="#2a1e16"/>
+    <text x="665" y="365" text-anchor="middle" font-size="6" fill="#b89a6a">TRAILERS</text>
+    <rect x="636" y="386" width="118" height="10" fill="#1d1612"/>
+    <polygon points="768,282 788,292 788,400 768,408" fill="#4a4f55" stroke="#202326"/>
+    <path d="M776 326 v-7 a5 5 0 0 1 10 0" fill="none" stroke="#a9afb5" stroke-width="2.5"/>
+    <rect x="773" y="326" width="16" height="13" rx="2" fill="url(#brass)"/>
+  </g>
+</g>
+
+<!-- ===== coat and hat ===== -->
+<g id="coat" filter="url(#sh)">
+  <circle cx="820" cy="134" r="3" fill="url(#brass)"/>
+  <path d="M800 156 Q820 140 842 156 L852 334 Q821 344 790 334 Z" fill="url(#tweed)"/>
+  <path d="M808 156 L820 200 L832 156 Q820 150 808 156Z" fill="#1d130d"/>
+  <path d="M808 156 L816 214 L804 196Z M832 156 L824 214 L836 196Z" fill="#4e3626"/>
+  <line x1="821" y1="200" x2="821" y2="338" stroke="#24180f" stroke-width="1.5"/>
+  <g fill="#1a110b"><circle cx="826" cy="236" r="2.2"/><circle cx="826" cy="266" r="2.2"/><circle cx="826" cy="296" r="2.2"/></g>
+  <path d="M796 256 L812 256 L812 262 L796 262Z" fill="#3c2a1e"/>
+  <path d="M830 252 L846 252 L846 258 L830 258Z" fill="#3c2a1e"/>
+  <path d="M802 170 Q796 250 800 320" stroke="#24180f" fill="none" opacity=".6"/><path d="M842 172 Q848 250 842 322" stroke="#24180f" fill="none" opacity=".6"/>
+  <path class="w-key" d="M830 252 L846 252 L844 249 L832 249Z" fill="#1d130d"/>
+  <ellipse cx="820" cy="143" rx="27" ry="5" fill="#2a2420"/>
+  <path d="M804 142 Q805 122 820 120 Q835 122 836 142Z" fill="#3a332e"/>
+  <rect x="805" y="136" width="30" height="4" fill="#7a2a1a"/>
+</g>
+
+<!-- ===== projector ===== -->
+<g id="projector">
+  <rect x="372" y="0" width="24" height="205" fill="url(#metal)"/>
+  <rect x="368" y="56" width="32" height="6" fill="#4d5258"/><rect x="368" y="138" width="32" height="6" fill="#4d5258"/>
+  <g filter="url(#sh)">
+    <path d="M428 300 L512 300 L534 406 L406 406 Z" fill="#2b332f"/>
+    <rect x="398" y="400" width="144" height="10" rx="3" fill="#1a1f1d"/>
+    <rect x="352" y="198" width="60" height="110" rx="6" fill="url(#paint)" stroke="#1a201d"/>
+    <g stroke="#1a201d" stroke-width="3"><line x1="360" y1="214" x2="404" y2="214"/><line x1="360" y1="222" x2="404" y2="222"/><line x1="360" y1="230" x2="404" y2="230"/><line x1="360" y1="238" x2="404" y2="238"/></g>
+    <circle cx="382" cy="276" r="9" fill="#1a1512" stroke="#7d8a84" stroke-width="2"/>
+    <circle class="n-proj" cx="382" cy="276" r="6" fill="#5a2a12"/>
+    <circle class="w-proj" cx="382" cy="276" r="6" fill="#ffb050" filter="url(#glow)"/>
+    <rect x="408" y="216" width="158" height="86" rx="8" fill="url(#paint)" stroke="#1a201d"/>
+    <rect x="420" y="228" width="58" height="42" rx="4" fill="#1d2421" stroke="#7d8a84"/>
+    <circle cx="449" cy="249" r="6" fill="#2a332f" stroke="#9aa59f"/>
+    <circle cx="510" cy="248" r="13" fill="#1d2421" stroke="#9aa59f" stroke-width="2"/><circle cx="510" cy="248" r="4" fill="#9aa59f"/>
+    <circle cx="544" cy="236" r="5" fill="#c4c9ce"/><circle cx="544" cy="262" r="5" fill="#8a2a1a"/>
+    <text x="490" y="294" text-anchor="middle" font-size="8" fill="#e0c890" letter-spacing="2" font-weight="bold">VESTA 35</text>
+    <rect x="566" y="242" width="26" height="28" rx="3" fill="url(#metal)" stroke="#1a1d20"/>
+    <ellipse cx="592" cy="256" rx="4" ry="13" fill="#121620" stroke="#a9afb5"/>
+    <ellipse class="w-proj" cx="592" cy="256" rx="3" ry="10" fill="#fff4d2" filter="url(#glow)"/>
+    <rect x="450" y="150" width="10" height="68" fill="#2b332f"/>
+    <rect x="470" y="300" width="10" height="45" fill="#2b332f"/>
+  </g>
+  <g class="spin slow"><circle class="w-proj" cx="455" cy="150" r="40" fill="#3b2416"/><circle class="w-proj" cx="455" cy="150" r="40" fill="none" stroke="#5a3a24" stroke-width="1" stroke-dasharray="1 3"/><use href="#reel" x="399" y="94" width="112" height="112"/></g>
+  <g class="spin"><circle cx="475" cy="345" r="34" fill="#3b2416"/><use href="#reel" x="431" y="301" width="88" height="88"/></g>
+  <path class="w-proj" d="M415 150 Q412 210 425 228 M478 270 L498 314 Q510 330 509 345" stroke="#2a1a10" stroke-width="2" fill="none"/>
+  <path class="n-proj" d="M509 345 Q540 360 530 392 Q522 420 556 424 Q590 428 572 440 Q556 452 598 448" stroke="#2a1a10" stroke-width="2.4" fill="none"/>
+</g>
+
+<!-- waste bin -->
+<g id="bin" filter="url(#sh)">
+  <ellipse cx="594" cy="364" rx="18" ry="5" fill="#1a1d20"/>
+  <circle cx="586" cy="361" r="6" fill="#e8dcc0"/><circle cx="597" cy="359" r="5" fill="#d8c8a0"/><path d="M600 362 l8 -10 l4 6Z" fill="#c8302a"/>
+  <rect class="n-stub" x="588" y="352" width="12" height="6" fill="#ff9a8a" transform="rotate(-20 594 355)"/>
+  <path d="M576 364 L612 364 L607 410 L581 410 Z" fill="url(#metal)" stroke="#1a1d20"/>
+  <g stroke="#2a2d31" opacity=".6"><line x1="586" y1="368" x2="588" y2="406"/><line x1="594" y1="368" x2="594" y2="406"/><line x1="602" y1="368" x2="600" y2="406"/></g>
+</g>
+
+<!-- hanging bulb -->
+<g id="bulb">
+  <line x1="205" y1="30" x2="205" y2="50" stroke="#111" stroke-width="2"/>
+  <rect x="200" y="48" width="10" height="7" fill="#4a4036"/>
+  <circle class="flick" cx="205" cy="62" r="22" fill="url(#warm)"/>
+  <circle class="flick" cx="205" cy="62" r="7" fill="#ffefb8" filter="url(#glow)"/>
+</g>
+
+<!-- ===== projector beam with dust ===== -->
+<g class="w-proj">
+  <ellipse cx="660" cy="215" rx="150" ry="90" fill="url(#warm)" opacity=".5"/>
+  <polygon points="590,246 590,266 702,246 702,160" fill="#fff0c8" opacity=".12" filter="url(#soft)"/>
+  <polygon class="beamf" points="590,248 590,264 702,242 702,164" fill="url(#beamG)"/>
+  <g id="dust" clip-path="url(#beamClip)"></g>
+</g>
+
+<!-- lighting overlays -->
+<rect id="dark" x="0" y="0" width="860" height="480" fill="#06030a" pointer-events="none"/>
+<rect x="0" y="0" width="860" height="480" fill="url(#vig)" pointer-events="none"/>
+
+<!-- caption -->
+<text id="cap" x="14" y="467" font-size="13" fill="#e9d7a6" letter-spacing="1" style="pointer-events:none">Click anything that catches your eye.</text>
+
+<!-- ===== hotspots ===== -->
+<g id="hotspots">
+  <rect class="hs" data-id="door" x="26" y="102" width="124" height="306" rx="4"/>
+  <rect class="hs" data-id="exit" x="42" y="66" width="92" height="34" rx="4"/>
+  <rect class="hs" data-id="bulb" x="190" y="40" width="30" height="34" rx="6"/>
+  <rect class="hs" data-id="fuse" x="158" y="178" width="74" height="50" rx="3"/>
+  <rect class="hs" data-id="lev0" x="161" y="228" width="22" height="88" rx="3"/>
+  <rect class="hs" data-id="lev1" x="184" y="228" width="22" height="88" rx="3"/>
+  <rect class="hs" data-id="lev2" x="207" y="228" width="22" height="88" rx="3"/>
+  <rect class="hs" data-id="note" x="239" y="38" width="98" height="104" rx="3"/>
+  <rect class="hs" data-id="cabinet" x="245" y="150" width="90" height="150" rx="3"/>
+  <rect class="hs" data-id="projector" x="350" y="92" width="246" height="318" rx="6"/>
+  <rect class="hs" data-id="poster" x="516" y="36" width="86" height="118" rx="3"/>
+  <rect class="hs" data-id="bin" x="572" y="348" width="44" height="64" rx="4"/>
+  <circle class="hs" data-id="can3" cx="640" cy="94" r="26"/>
+  <circle class="hs" data-id="can1" cx="695" cy="94" r="26"/>
+  <circle class="hs" data-id="slot" cx="750" cy="94" r="26"/>
+  <circle class="hs" data-id="can2" cx="805" cy="94" r="26"/>
+  <rect class="hs" data-id="window" x="608" y="146" width="174" height="120" rx="6"/>
+  <rect class="hs" data-id="locker" x="620" y="280" width="150" height="130" rx="3"/>
+  <rect class="hs" data-id="coat" x="788" y="118" width="66" height="224" rx="6"/>
+</g>
+</svg>
+
+<!-- keypad modal -->
+<div id="kp" role="dialog" aria-label="Supply cabinet keypad">
+  <div class="kt">SUPPLY CABINET</div>
+  <div id="kpDisp" aria-live="polite">____</div>
+  <div class="kg">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="C" class="clr">CLR</button><button data-k="0">0</button><button data-k="E" class="ok">ENTER</button>
+  </div>
+  <div class="khint">Type digits · Enter to try · Backspace · Esc</div>
+  <button id="kpClose">Step back (Esc)</button>
+</div>
+</div>
+
+<div id="panel">
+  <div class="marquee"><h1>THE LAST PROJECTIONIST</h1><div class="sub">The Orpheum Picture House · Booth 2 · 11:41 PM, 1962</div></div>
+  <div class="obj"><b>OBJECTIVE</b> — The final reel has run out and the watchman seals the building at midnight. Crack all three locks and get out of the booth.</div>
+  <div id="locks">
+    <div class="lock" id="lk1"><i></i>Film locker</div>
+    <div class="lock" id="lk2"><i></i>Supply keypad</div>
+    <div class="lock" id="lk3"><i></i>Door release</div>
+  </div>
+  <div id="stats">
+    <span>Time <span class="v" id="tm">00:00</span></span>
+    <span>Moves <span class="v" id="mv">0</span></span>
+    <span class="sp"></span>
+    <button class="btn" id="bHint">Hint <kbd>H</kbd></button>
+    <button class="btn" id="bMute">Sound <kbd>M</kbd></button>
+    <button class="btn" id="bRestart">Restart <kbd>R</kbd></button>
+  </div>
+  <div id="msg" aria-live="polite"></div>
+  <div class="invh"><span>INVENTORY</span><span id="invc">0 / 4 found</span></div>
+  <div id="inv"></div>
+</div>
+
+<div id="win" role="dialog" aria-label="You escaped">
+  <div class="wc">
+    <div class="te">★ THE END ★</div>
+    <h2>You escaped the Orpheum</h2>
+    <p>Out in the rain-slick alley you can still hear the Vesta clattering away upstairs, playing THE END to six hundred empty seats. Somebody ought to tell it the show is over. Not tonight, though.</p>
+    <div class="ws"><div>TIME<b id="wT">00:00</b></div><div>MOVES<b id="wM">0</b></div><div>HINTS<b id="wH">0</b></div></div>
+    <button class="btn" id="bAgain" style="font-size:14px;padding:6px 16px">Run it again <kbd>R</kbd></button>
+  </div>
+</div>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const scene=$('scene');
+const CODE='7385';            // cans in running order: I=7, II=3, III=8, IV=5
+const ORDER=[1,0,2];          // HOUSE, LAMP, DOOR  (lever indexes: 0 LAMP, 1 HOUSE, 2 DOOR)
+const LEVN=['LAMP','HOUSE','DOOR'];
+
+/* ---------------- items ---------------- */
+const ICON={
+ key:'<svg viewBox="0 0 40 40"><circle cx="12" cy="20" r="7" fill="none" stroke="#e0b450" stroke-width="4"/><path d="M19 20 H36 M30 20 v6 M34 20 v5" stroke="#e0b450" stroke-width="4" fill="none"/><circle cx="12" cy="20" r="2" fill="#7a5a1a"/></svg>',
+ reel:'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#9aa1a8" stroke="#3a3e43" stroke-width="1.5"/><circle cx="20" cy="20" r="13" fill="#3b2416"/><g fill="#9aa1a8"><circle cx="20" cy="11" r="3"/><circle cx="28" cy="24" r="3"/><circle cx="12" cy="24" r="3"/></g><circle cx="20" cy="20" r="3" fill="#ddd"/><text x="20" y="38" font-size="7" text-anchor="middle" fill="#ffd27a" font-family="Georgia" font-weight="bold">IV</text></svg>',
+ stub:'<svg viewBox="0 0 40 40"><path d="M4 12 H36 V17 a3 3 0 0 0 0 6 V28 H4 V23 a3 3 0 0 0 0 -6Z" fill="#ff9a8a" stroke="#8a2a1a"/><line x1="12" y1="12" x2="12" y2="28" stroke="#8a2a1a" stroke-dasharray="2 2"/><text x="24" y="23" font-size="6" text-anchor="middle" fill="#5a1a14" font-family="Georgia" font-weight="bold">ADMIT</text></svg>',
+ fuse:'<svg viewBox="0 0 40 40"><rect x="9" y="14" width="22" height="12" rx="5" fill="#bfe0ff" opacity=".85" stroke="#6a8aa8"/><rect x="4" y="14" width="7" height="12" rx="1" fill="#d89a4a"/><rect x="29" y="14" width="7" height="12" rx="1" fill="#d89a4a"/><path d="M11 20 q4 -4 9 0 t9 0" stroke="#7a5a3a" fill="none"/></svg>'
+};
+const ITEMS={
+ key:{name:'Brass key',desc:'A small brass key stamped FILM STORE. Harold never let it out of his coat — until tonight.'},
+ reel:{name:'Reel IV',desc:'The final reel of “Moonlight on Cardamom Street”. The tail end has a strip of white leader with something spliced onto it.'},
+ stub:{name:'Ticket stub',desc:'ADMIT ONE — ORPHEUM. On the back, in Harold\'s cramped pencil: “I, II, III, IV. Always running order. Always.”'},
+ fuse:{name:'Spare fuse',desc:'A 15-amp cartridge fuse from the supply cabinet. Its little copper caps are still bright.'}
+};
+
+/* ---------------- state ---------------- */
+let S;
+function fresh(){return{key:false,locker:false,reel:false,proj:false,stub:false,keypad:false,fuse:false,fuseIn:false,
+  levers:[],door:false,won:false,inv:[],used:{},moves:0,hints:0,hintKey:'',hintN:0,t0:Date.now(),frozen:null,busy:false,seen:{}};}
+
+/* ---------------- audio (synth only, after first gesture) ---------------- */
+let AC=null,master=null,muted=false,hum=null,noiseBuf=null;
+function initAudio(){
+  if(AC){if(AC.state==='suspended')AC.resume();return;}
+  const C=window.AudioContext||window.webkitAudioContext; if(!C)return;
+  try{AC=new C();master=AC.createGain();master.gain.value=muted?0:.55;master.connect(AC.destination);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    if(S&&S.proj&&!S.won)startHum();}catch(e){AC=null;}
+}
+function tone(f,dur,type,vol,when,f2){
+  if(!AC)return;const t=AC.currentTime+(when||0);const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);
+}
+function noise(dur,freq,vol,type,when){
+  if(!AC)return;const t=AC.currentTime+(when||0);const s=AC.createBufferSource();s.buffer=noiseBuf;
+  const fl=AC.createBiquadFilter();fl.type=type||'lowpass';fl.frequency.value=freq;const g=AC.createGain();
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.05);
+}
+function sfx(n){
+  if(!AC)return;
+  switch(n){
+   case 'click':tone(1400,.03,'square',.035);break;
+   case 'beep':tone(1180,.07,'square',.06);break;
+   case 'pickup':tone(520,.09,'triangle',.18);tone(780,.14,'triangle',.18,.08);break;
+   case 'chime':[660,830,990,1320].forEach((f,i)=>tone(f,.5,'sine',.16,i*.09));break;
+   case 'buzz':tone(110,.35,'sawtooth',.12);tone(116,.35,'sawtooth',.1);break;
+   case 'clunk':noise(.12,500,.5);tone(85,.18,'sine',.3);break;
+   case 'unlock':noise(.08,1800,.25,'bandpass');tone(300,.08,'square',.06,.05);noise(.1,600,.4,'lowpass',.12);break;
+   case 'spark':noise(.25,3000,.4,'highpass');tone(60,.3,'sawtooth',.15);break;
+   case 'start':tone(40,.8,'sawtooth',.12,0,90);noise(.6,900,.18,'lowpass');break;
+   case 'win':[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,.45,'triangle',.15,i*.13));break;
+  }
+}
+function startHum(){
+  if(!AC||hum)return;
+  const o=AC.createOscillator(),o2=AC.createOscillator(),lp=AC.createBiquadFilter(),g=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();
+  o.type='sawtooth';o.frequency.value=55;o2.type='square';o2.frequency.value=110.5;lp.type='lowpass';lp.frequency.value=260;
+  g.gain.value=.035;lfo.type='square';lfo.frequency.value=24;lg.gain.value=.018;   // 24 fps shutter flutter
+  lfo.connect(lg);lg.connect(g.gain);o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(master);
+  o.start();o2.start();lfo.start();hum={o,o2,lfo,g};
+}
+function stopHum(){if(hum){try{hum.o.stop();hum.o2.stop();hum.lfo.stop();}catch(e){}hum=null;}}
+function setMute(m){muted=m;if(master)master.gain.value=m?0:.55;$('bMute').innerHTML='Sound: '+(m?'Off':'On')+' <kbd>M</kbd>';}
+
+/* ---------------- messages ---------------- */
+function say(text,tag){
+  const m=$('msg');m.innerHTML=(tag?'<span class="tag">'+tag+'</span>':'')+text;
+  m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');
+}
+function once(id,first,later){if(!S.seen[id]){S.seen[id]=1;return first;}return later;}
+function give(id){if(!S.inv.includes(id)){S.inv.push(id);S.justGot=id;sfx('pickup');}}
+function use(id){S.used[id]=true;}
+
+/* ---------------- hotspot handlers ---------------- */
+const LABEL={door:'Booth door',exit:'Exit sign',bulb:'Bare bulb',fuse:'Door release panel',lev0:'LAMP lever (amber)',lev1:'HOUSE lever (red)',lev2:'DOOR lever (green)',
+ note:'Pinned note',cabinet:'Supply cabinet',projector:'Vesta 35 projector',poster:'Film poster',bin:'Waste bin',can3:'Film can — Reel III',can1:'Film can — Reel I',
+ slot:'Empty shelf space',can2:'Film can — Reel II',window:'Projection port',locker:'Film locker',coat:'Harold\'s coat'};
+
+const H={
+ coat(){
+  if(!S.key){S.key=true;give('key');say('You go through Harold\'s tweed coat. Peppermints, a bus transfer, a pipe gone cold… and in the inside pocket, a small <b>brass key</b> stamped FILM STORE.','Found: Brass key');}
+  else say(once('coat2','The coat smells of pipe smoke and hot carbon. Harold must have left in his shirtsleeves — whoever locked this door hurried him out.','Nothing else in the pockets but lint and a peppermint you decide not to eat.'));
+ },
+ locker(){
+  if(S.locker){say('The film locker hangs open. On the shelf sits the empty can for Reel IV — a big stencilled <b>5</b> on its label.');return;}
+  if(!S.key){say('A steel film-store locker, fastened with a heavy brass padlock stamped FILM STORE. A red stencil warns: NITRATE — NO SMOKING. Whoever has that key isn\'t here.');shake('locker');sfx('buzz');return;}
+  S.locker=true;S.reel=true;use('key');give('reel');sfx('unlock');setTimeout(()=>sfx('chime'),150);
+  say('The brass key turns with a fat <i>clunk</i> and the padlock drops open. On the top shelf: a can marked <b>REEL IV — 5</b>, the final reel. You lift the reel out; the empty can stays behind.','Lock 1 of 3 open · Found: Reel IV');
+ },
+ projector(){
+  if(S.proj){say(once('proj2','The Vesta purrs along at twenty-four frames a second, throwing its beam through the port onto the auditorium screen. Something is showing out there.','Steady clatter, warm lamp, spinning reels. The projector is happy. Look through the port to see what it\'s showing.'));return;}
+  if(!S.reel){say(once('proj1','The Vesta 35. The upper magazine is empty and the tail of the last reel lies curled on the floor — it ran out and nobody changed it over. The lamphouse is still warm.','An empty upper spool. Without a reel to thread, the projector has nothing to show.'));return;}
+  S.proj=true;use('reel');sfx('start');startHum();
+  say('You seat Reel IV on the upper spindle, lace the film through the gate the way Harold taught you, and throw the motor switch. The Vesta clatters to life and a beam full of dust cuts through the port onto the screen below.','Projector running');
+ },
+ window(){
+  if(!S.proj){say('Through the port glass: the empty Orpheum — six hundred red seats, a dropped scarf in row F, and a blank grey screen waiting for a picture.');return;}
+  say('On the screen, after THE END, Harold has spliced a card for the relief man: <b>CLOSING ORDER</b> — a red dot marked HOUSE, then amber LAMP, then green DOOR.','Projected card');
+ },
+ note(){say('Pinned in Harold\'s cramped hand: <i>“Monday crew — cabinet code is the CAN numbers, in <u>running order</u>. Stop writing it on the wall! — H.”</i>','Note');},
+ can1(){say('A film can, <b>REEL I</b>. A big black <b>7</b> is stencilled on its label. First reel of the night.');},
+ can2(){say('A film can, <b>REEL II</b>, with a pink label and a big <b>3</b>. Someone shelved it last, out of order.');},
+ can3(){say('A film can, <b>REEL III</b>, with a big <b>8</b> on its cream label. It\'s sitting first on the shelf, where it doesn\'t belong.');},
+ slot(){say(S.locker?'The gap is for Reel IV. Its can is in the open locker — label number <b>5</b>.':'An empty gap on the shelf, with <i>IV ?</i> chalked on the wall. The final reel\'s can must be locked away somewhere.');},
+ cabinet(){
+  if(S.keypad){say('The supply cabinet stands open: spare exciter lamps, an oilcan, a roll of splicing tape. The fuse clip is empty — the fuse is in your pocket.');return;}
+  openKP();say('A steel supply cabinet with a four-digit keypad. Harold was forever complaining about the code.','Supply cabinet');
+ },
+ fuse(){
+  if(S.fuseIn){say(S.door?'The panel\'s lamp glows green. The door is released.':'The fuse sits snugly in its clips and the amber lamp is lit. Three levers wait: LAMP, HOUSE, DOOR. Throw them in the wrong order and the breakers will trip.');return;}
+  if(!S.fuse){say('The DOOR RELEASE panel. The fuse socket is empty — somebody pulled it, which is why the door bolts are stuck fast. The levers hang limp.');shake('relpanel');return;}
+  S.fuseIn=true;use('fuse');sfx('clunk');setTimeout(()=>sfx('beep'),180);
+  say('You press the spare fuse into its clips. The amber lamp blinks on and the three levers stiffen with current. Now — what order?','Fuse fitted');
+ },
+ lev0(){lever(0);},lev1(){lever(1);},lev2(){lever(2);},
+ door(){
+  if(S.door){win();return;}
+  say(S.fuseIn?'The bolts are live now, humming in the frame — but still shut. The release levers decide this.':'A steel booth door with an electric bolt. No handle on this side, only a push bar that won\'t give an inch. The release panel beside it controls the bolt.');shake('door');sfx('clunk');
+ },
+ exit(){say(S.door?'The EXIT sign blazes red. Go!':'An EXIT sign, dead dark. Even the emergency circuit runs through that release panel.');},
+ poster(){say('A one-sheet for tonight\'s picture, <i>“Moonlight on Cardamom Street”</i>. Someone has pencilled <i>last show ever</i> in the corner. The Orpheum closes for good at midnight.');},
+ bin(){
+  if(!S.stub){S.stub=true;give('stub');say('Under a crumpled popcorn bag and a nest of trimmed splices you find a torn <b>ticket stub</b>. There\'s pencil on the back.','Found: Ticket stub');}
+  else say('Popcorn, burnt-out splices and a sweet wrapper. Nothing else worth fishing for.');
+ },
+ bulb(){say(once('bulb','A bare 40-watt bulb on a frayed cord, buzzing and flickering. It won\'t last the night either.','The bulb flickers, as if considering its options.'));}
+};
+
+function lever(i){
+  if(S.door){say('All three levers are down. The door is open.');return;}
+  if(!S.fuseIn){say('The '+LEVN[i]+' lever flops loosely in its slot. No current — the fuse socket above it is empty.');sfx('click');return;}
+  if(S.levers.includes(i)){say('The '+LEVN[i]+' lever is already down.');return;}
+  S.levers.push(i);
+  if(i!==ORDER[S.levers.length-1]){
+    S.busy=true;sfx('clunk');setTimeout(()=>sfx('spark'),120);
+    say('<i>Crack!</i> The breakers trip with a flash and a smell of hot dust, and all three levers spring back up. That wasn\'t the closing order.','Wrong order');
+    render();setTimeout(()=>{S.levers=[];S.busy=false;shake('relpanel');render();},450);return;
+  }
+  sfx('clunk');
+  if(S.levers.length<3){say('<i>Clunk.</i> The '+LEVN[i]+' lever locks down and the panel hums a little louder.');return;}
+  S.door=true;sfx('unlock');setTimeout(()=>sfx('chime'),200);
+  say('With the DOOR lever down the bolts draw back with a heavy <i>thunk</i>. The EXIT sign blazes red and cold night air spills up the stairwell.','Lock 3 of 3 open');
+  setTimeout(win,1900);
+}
+
+function shake(id){const el=$(id);if(!el)return;el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');}
+
+/* ---------------- keypad ---------------- */
+let kpBuf='',kpOpenFlag=false;
+function openKP(){kpOpenFlag=true;kpBuf='';$('kp').classList.add('open');updKP();setTimeout(()=>$('kp').querySelector('button').focus(),0);}
+function closeKP(){if(!kpOpenFlag)return;kpOpenFlag=false;$('kp').classList.remove('open');const h=scene.querySelector('[data-id="cabinet"]');if(h)h.focus();}
+function updKP(err){const d=$('kpDisp');d.classList.toggle('err',!!err);d.textContent=err?err:(kpBuf+'____').slice(0,4);}
+function kpKey(k){
+  if(!kpOpenFlag||S.won)return;
+  if(k==='C'){kpBuf='';sfx('click');updKP();return;}
+  if(k==='B'){kpBuf=kpBuf.slice(0,-1);sfx('click');updKP();return;}
+  if(k==='E'){kpEnter();return;}
+  if(kpBuf.length<4){kpBuf+=k;sfx('beep');updKP();}
+}
+function kpEnter(){
+  if(kpBuf.length<4){sfx('buzz');say('The keypad wants four digits.');return;}
+  S.moves++;
+  if(kpBuf===CODE){
+    S.keypad=true;S.fuse=true;updKP('OPEN');sfx('unlock');setTimeout(()=>sfx('chime'),150);
+    setTimeout(()=>{closeKP();give('fuse');say('7… 3… 8… 5. The keypad chirps, the latch snaps and the supply cabinet swings open. Among the spare lamps sits a <b>spare fuse</b>. You pocket it.','Lock 2 of 3 open · Found: Spare fuse');render();},600);
+  }else{
+    sfx('buzz');updKP('DENY');$('kp').classList.add('shake');setTimeout(()=>$('kp').classList.remove('shake'),400);
+    say(once('kpwrong','The keypad blurts a sour buzz. <b>'+kpBuf+'</b> isn\'t it. Harold\'s note said the code lives on the film cans.','Another sour buzz. Remember: running order means Reel I first, then II, III, IV.'),'Access denied');
+    kpBuf='';setTimeout(()=>{if(kpOpenFlag)updKP();},700);
+  }
+  render();
+}
+
+/* ---------------- hints ---------------- */
+const HINTS={
+ coat:['Projectionists keep their keys on them. Is anything of Harold\'s still in the booth?','Harold left in a hurry — but his coat is still on the hook.','Click the coat on the right-hand wall to search its pockets.'],
+ locker:['The key is stamped FILM STORE. What in here stores film?','The tall steel locker under the projection port wears a brass padlock.','Click the film locker to open it with the brass key.'],
+ keypad:['Harold\'s pinned note says the cabinet code comes from the film cans.','Each can has one big number. Put them in reel order I, II, III, IV — Reel IV\'s can is in the locker.','I = 7, II = 3, III = 8, IV = 5. Enter 7385 on the supply cabinet keypad.'],
+ fuse:['The door release panel has an empty socket.','You took a spare fuse out of the supply cabinet.','Click the top of the DOOR RELEASE panel beside the door to fit the fuse.'],
+ proj:['The levers need an order — maybe the final reel has something to say about it.','A reel is meant to be run, not carried. The projector\'s upper spool is empty.','Click the projector to thread Reel IV, then look through the port at the screen.'],
+ levers:['The screen beyond the port shows a closing-order card.','Match the coloured dots to the coloured lever knobs.','Pull HOUSE (red), then LAMP (amber), then DOOR (green).']
+};
+function hintKey(){
+  if(!S.key)return'coat';if(!S.locker)return'locker';if(!S.keypad)return'keypad';if(!S.fuseIn)return'fuse';if(!S.proj)return'proj';return'levers';
+}
+function hint(){
+  if(S.won)return;const k=hintKey();if(S.hintKey!==k){S.hintKey=k;S.hintN=0;}
+  const list=HINTS[k];const n=Math.min(S.hintN,list.length-1);S.hintN++;S.hints++;sfx('chime');
+  say(list[n],'Hint '+(n+1)+' of '+list.length);render();
+}
+
+/* ---------------- win / time ---------------- */
+function elapsed(){return S.frozen!=null?S.frozen:Date.now()-S.t0;}
+function fmt(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function win(){
+  if(S.won)return;S.won=true;S.frozen=elapsed();closeKP();stopHum();sfx('win');
+  $('wT').textContent=fmt(S.frozen);$('wM').textContent=S.moves;$('wH').textContent=S.hints;
+  $('win').classList.add('open');render();setTimeout(()=>$('bAgain').focus(),50);
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  const c={key:S.key,locker:S.locker,proj:S.proj,keypad:S.keypad,fuse:S.fuseIn,door:S.door,stub:S.stub};
+  for(const k in c)scene.classList.toggle('s-'+k,!!c[k]);
+  for(let i=0;i<3;i++){const x=[172,195,218][i];$('lev'+i).setAttribute('transform',(S.levers.includes(i)||S.door)?'rotate(180 '+x+' 265)':'');}
+  $('lk1').classList.toggle('done',S.locker);$('lk2').classList.toggle('done',S.keypad);$('lk3').classList.toggle('done',S.door);
+  $('mv').textContent=S.moves;$('tm').textContent=fmt(elapsed());
+  const inv=$('inv');let h='';
+  for(let i=0;i<4;i++){const id=S.inv[i];
+    if(id)h+='<button class="slot'+(S.used[id]?' used':'')+(S.justGot===id?' new':'')+'" data-item="'+id+'" title="'+ITEMS[id].name+'">'+ICON[id]+'<span>'+ITEMS[id].name+'</span>'+(S.used[id]?'<em>USED</em>':'')+'</button>';
+    else h+='<div class="slot empty"><span>empty</span></div>';}
+  inv.innerHTML=h;S.justGot=null;$('invc').textContent=S.inv.length+' / 4 found';
+}
+
+/* ---------------- input ---------------- */
+function act(id){
+  if(S.won||S.busy||!H[id])return;
+  if(kpOpenFlag&&id!=='cabinet')closeKP();
+  S.moves++;sfx('click');H[id]();render();
+}
+scene.querySelectorAll('.hs').forEach(el=>{
+  el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',LABEL[el.dataset.id]||el.dataset.id);
+  el.addEventListener('click',()=>act(el.dataset.id));
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();act(el.dataset.id);}});
+  const show=()=>{$('cap').textContent=LABEL[el.dataset.id];};const hide=()=>{$('cap').textContent='Click anything that catches your eye.';};
+  el.addEventListener('mouseenter',show);el.addEventListener('focus',show);el.addEventListener('mouseleave',hide);el.addEventListener('blur',hide);
+});
+$('kp').querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>kpKey(b.dataset.k)));
+$('kpClose').addEventListener('click',()=>{closeKP();say('You step back from the keypad. The cans on the shelf glint in the bulb light.');});
+$('inv').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(!b)return;const id=b.dataset.item;sfx('click');
+  say(ITEMS[id].desc+(S.used[id]?' <i>(Already used.)</i>':''),ITEMS[id].name);});
+$('bHint').addEventListener('click',hint);
+$('bMute').addEventListener('click',()=>{initAudio();setMute(!muted);});
+$('bRestart').addEventListener('click',restart);
+$('bAgain').addEventListener('click',restart);
+document.addEventListener('pointerdown',initAudio);
+document.addEventListener('keydown',e=>{
+  initAudio();if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key;
+  if(kpOpenFlag){
+    if(/^[0-9]$/.test(k)){kpKey(k);e.preventDefault();return;}
+    if(k==='Backspace'){kpKey('B');e.preventDefault();return;}
+    if(k==='Enter'){kpKey('E');e.preventDefault();return;}
+    if(k==='Escape'){closeKP();e.preventDefault();return;}
+  }else if(/^[0-9]$/.test(k)&&!S.keypad&&!S.won){S.moves++;openKP();kpKey(k);say('You step up to the supply cabinet keypad.','Supply cabinet');render();return;}
+  const l=k.toLowerCase();
+  if(l==='h'){hint();e.preventDefault();}
+  else if(l==='r'){restart();e.preventDefault();}
+  else if(l==='m'){setMute(!muted);e.preventDefault();}
+});
+
+const INTRO='The last reel of the night has flapped off its spool, the audience is gone, and someone has bolted Booth 2 from the outside. At midnight the watchman seals the Orpheum for good. Look around — click anything that catches your eye.';
+function restart(){
+  stopHum();closeKP();$('win').classList.remove('open');S=fresh();
+  say(INTRO,'11:41 PM');render();
+}
+
+/* ---------------- dust motes (deterministic) ---------------- */
+(function(){let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;let h='';
+  for(let i=0;i<34;i++){const x=592+r()*110,y=168+r()*92,rad=(.5+r()*1.3).toFixed(2),op=(.35+r()*.6).toFixed(2);
+    h+='<circle class="mote" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+rad+'" fill="#fff8e0" opacity="'+op+'" style="--d:'+(3+r()*5).toFixed(1)+'s;--dx:'+(r()*16-8).toFixed(1)+'px;--dy:'+(r()*14-9).toFixed(1)+'px;animation-delay:-'+(r()*5).toFixed(1)+'s"/>';}
+  $('dust').innerHTML=h;})();
+
+/* ---------------- scaling ---------------- */
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/480);$('stage').style.transform='translate(-50%,-50%) scale('+s+')';}
+addEventListener('resize',fit);fit();
+
+/* ---------------- screenshot states ---------------- */
+const st=(new URLSearchParams(location.search).get('state')||'start').toLowerCase();
+S=fresh();say(INTRO,'11:41 PM');
+if(st==='mid'||st==='keypad'||st==='win'){
+  S.key=true;S.locker=true;S.reel=true;S.stub=true;S.inv=['key','reel','stub'];S.used.key=true;
+  if(st==='keypad'){S.moves=11;S.t0=Date.now()-158000;render();openKP();kpBuf='73';updKP();
+    say('A steel supply cabinet with a four-digit keypad. Reel I is 7, Reel II is 3…','Supply cabinet');}
+  else{
+    S.proj=true;S.used.reel=true;S.keypad=true;S.fuse=true;S.inv.push('fuse');S.moves=23;S.hints=1;S.t0=Date.now()-277000;
+    say('7… 3… 8… 5. The keypad chirps, the latch snaps and the supply cabinet swings open. Among the spare lamps sits a <b>spare fuse</b>. You pocket it.','Lock 2 of 3 open · Found: Spare fuse');
+    if(st==='win'){S.fuseIn=true;S.used.fuse=true;S.levers=[1,0,2];S.door=true;S.moves=34;S.frozen=494000;render();win();}
+  }
+}
+render();
+setInterval(()=>{if(!S.won)$('tm').textContent=fmt(elapsed());},250);
+
+/* test hook: lets a headless check walk the solution with the real handlers */
+window.__booth={act,kpKey,hint,state:()=>S,restart};
+})();
+</script>
+</body>
+</html>
